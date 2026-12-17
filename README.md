@@ -2,7 +2,7 @@
 
 Turns a Spotify data download into an animated digital receipt of your year in music. It shows the stats Wrapped doesn't: listening by hour, your most-skipped songs, the song you ghosted, your longest session, saved songs you never played, and the listening Wrapped didn't count (after Nov 15).
 
-Works with Spotify and Apple Music downloads. Everything runs in your browser: your files are never uploaded, and nothing is saved. The deployed site counts anonymous page views with Vercel Web Analytics (no cookies); it never sees anything from your files. If something breaks, the page sends an anonymous error report to its own `/api/report` (error type, where in the code, and file/column names if a download didn't match; never songs, times, searches or the error's text). Read them with `npm run errors`.
+Works with Spotify and Apple Music downloads. Everything runs in your browser: your files are never uploaded, and nothing is saved. The deployed site counts anonymous page views at Cloudflare's edge (no cookies, no script); it never sees anything from your files. If something breaks, the page sends an anonymous error report to its own `/api/report` (error type, where in the code, and file/column names if a download didn't match; never songs, times, searches or the error's text), stored in Cloudflare R2. Read them with `npm run errors`.
 
 ## Run it
 
@@ -14,6 +14,8 @@ python3 -m http.server 8000
 ```
 
 ES modules don't load from `file://`, so open it through a server, not by double-clicking.
+
+To run it the way it's deployed — the Cloudflare Worker serving the built site plus the `/api/report` endpoint backed by R2 — use `npm run dev` (or `just dev`), then open the URL wrangler prints. Set up `.env` first (`cp .env.example .env`); see **Deploy** below.
 
 It starts with made-up sample data. To use your own data, tap **Use my data** (or drop the file on the receipt) and pick the `.zip` from Spotify, or the `.json` files inside it.
 
@@ -59,6 +61,32 @@ docs/progress.md  build log
 ```sh
 node --test
 ```
+
+## Deploy (Cloudflare)
+
+The site is a Cloudflare Worker: the Worker handles `POST /api/report` (storing
+anonymous error reports in the R2 bucket), and everything else is served from the
+static build in `dist/`. Config lives in `wrangler.jsonc`. The domain is
+`spotifywrappedextended.dev`.
+
+First-time setup:
+
+```sh
+just install                 # npm install
+just bucket                  # create the R2 bucket (one-time)
+cp .env.example .env         # then fill in the shared values (R2 token, WATCHDOG_WEBHOOK_URL, …)
+just secret                  # push WATCHDOG_WEBHOOK_URL from .env to the Worker as a secret
+```
+
+Local dev and deploy:
+
+```sh
+just dev                     # build + wrangler dev (Worker + assets + local R2)
+just deploy                  # build + wrangler deploy
+just errors                  # list reports the live site has collected (or: just errors 2026-12-20)
+```
+
+Deploys use your `wrangler login` OAuth (or CI with the `CLOUDFLARE_API_TOKEN` repo secret).
 
 ## Definitions
 

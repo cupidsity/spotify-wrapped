@@ -1,4 +1,4 @@
-// Production build for Vercel: one bundled, fingerprinted script instead of seven
+// Production build (Cloudflare Workers Assets): one bundled, fingerprinted script instead of seven
 // separate files, so each visit costs fewer CDN requests and returning visitors
 // load the script from their browser cache. The unbundled src/ still runs as-is
 // for local development (python3 -m http.server).
@@ -30,10 +30,12 @@ await writeFile(`dist/assets/${app}`, code);
 await writeFile(`dist/assets/${app}.map`, map);
 await copyFile('src/vendor/jszip.min.js', `dist/assets/${JSZIP}`);
 await copyFile('favicon.svg', 'dist/favicon.svg');
+// Response headers (CSP, caching) for the static assets — served by Cloudflare Workers Assets.
+await copyFile('public/_headers', 'dist/_headers');
 
 const tag = '<script type="module" src="src/main.js"></script>';
 const html = await readFile('index.html', 'utf8');
 if (!html.includes(tag)) throw new Error('script tag not found in index.html');
 await writeFile('dist/index.html', html.replace(tag, `<script type="module" src="/assets/${app}"></script>`));
 
-console.log(`built dist/: index.html, assets/${app} (${(code.length / 1024).toFixed(1)} KB), assets/${JSZIP}, favicon.svg`);
+console.log(`built dist/: index.html, assets/${app} (${(code.length / 1024).toFixed(1)} KB), assets/${JSZIP}, favicon.svg, _headers`);

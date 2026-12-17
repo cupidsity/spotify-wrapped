@@ -1,0 +1,43 @@
+name: CI
+
+# Always runs test + build (on PRs and pushes). Deploys to Cloudflare only on pushes to
+# main AND only when the CLOUDFLARE_API_TOKEN repo secret is set — so CI stays green while
+# deploys stay manual (`just deploy`) or via Cloudflare Workers Builds. To turn on
+# automatic deploys, add the secret (a token with Workers Scripts:Edit + Workers R2:Edit,
+# scoped to the deeplyprofound account); nothing else changes.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    concurrency: ci-${{ github.ref }}
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Test
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      # Deploys the Worker + assets (dist/ from the Build step above).
+      - name: Deploy Worker
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && env.CLOUDFLARE_API_TOKEN != '' }}
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          command: deploy

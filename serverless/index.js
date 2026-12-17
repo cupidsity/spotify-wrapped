@@ -1,19 +1,31 @@
-// POST /api/report: saves one anonymous error report as a private file in Vercel Blob,
-// under reports/<date>/<kind>-<random>.json. Browse them in the Vercel dashboard
-// (Storage → your Blob store) or with `npm run errors`.
+// Cloudflare Worker for Wrapped, extended.
 //
-// The first time a NEW kind of error shows up, it also posts to Discord (if the
-// DISCORD_WEBHOOK_URL env var is set). Repeats of the same error stay quiet.
+// Only /api/* reaches this Worker (wrangler.jsonc `run_worker_first`); every other
+// path is served straight from the static assets in dist/ by the platform. The one
+// endpoint is POST /api/report, which saves one anonymous error report to R2 (the
+// REPORTS bucket) under reports/<date>/<kind>-<random>.json, and — the first time a
+// NEW kind of error shows up — posts to Discord (if the WATCHDOG_WEBHOOK_URL secret is
+// set; the shared watchdog/alerts channel). Repeats of the same error stay quiet.
 //
 // No IP address, user agent string or cookie is stored: only what clean() lets through.
-import { put, head } from '@vercel/blob';
-import { clean } from './_clean.js';
+// clean() is the server-side allowlist sanitizer in serverless/clean.js.
+import { clean } from './clean.js';
 
 const MAX_BYTES = 8_000;
 // A light guard against floods, per running instance: at most 60 reports a minute.
 let windowStart = 0, count = 0;
 
-export async function POST(request) {
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (url.pathname === '/api/report' && request.method === 'POST') {
+      return handleReport(request, env);
+    }
+    return new Response(null, { status: 404 });
+  },
+};
+
+async function handleReport(request, env) {
   const now = Date.now();
   if (now - windowStart > 60_000) { windowStart = now; count = 0; }
   if (++count > 60) return new Response(null, { status: 429 });
@@ -28,11 +40,14 @@ export async function POST(request) {
   report.at = new Date(now).toISOString();
 
   const day = report.at.slice(0, 10);
-  await put(`reports/${day}/${report.kind}.json`, JSON.stringify(report, null, 2), {
-    access: 'private', addRandomSuffix: true, contentType: 'application/json',
+  // R2 has no addRandomSuffix: make the key unique ourselves so concurrent reports of
+  // the same kind on the same day never overwrite each other.
+  const key = `reports/${day}/${report.kind}-${crypto.randomUUID().slice(0, 8)}.json`;
+  await env.REPORTS.put(key, JSON.stringify(report, null, 2), {
+    httpMetadata: { contentType: 'application/json' },
   });
 
-  try { await alertIfNew(report); } catch { /* an alert failing must never lose the report */ }
+  try { await alertIfNew(report, env); } catch { /* an alert failing must never lose the report */ }
   return new Response(null, { status: 204 });
 }
 
@@ -43,13 +58,16 @@ export function signature(r) {
   return [r.kind, r.error, r.step || '', top].join('|');
 }
 
-async function alertIfNew(r) {
-  const hook = process.env.DISCORD_WEBHOOK_URL;
+async function alertIfNew(r, env) {
+  const hook = env.WATCHDOG_WEBHOOK_URL;
   if (!hook) return;
   const sig = signature(r);
   const marker = `seen/${await sha(sig)}.json`;
-  try { await head(marker); return; } catch { /* not seen before */ }
-  await put(marker, JSON.stringify({ sig, first: r.at }), { access: 'private', contentType: 'application/json', addRandomSuffix: false });
+  // R2 head() returns null when the object is absent (it does not throw).
+  if (await env.REPORTS.head(marker)) return; // seen before
+  await env.REPORTS.put(marker, JSON.stringify({ sig, first: r.at }), {
+    httpMetadata: { contentType: 'application/json' },
+  });
   // The alerts channel is a forum: each new kind of error opens its own post (thread_name).
   // If the webhook ever points at a plain text channel, Discord rejects thread_name, so retry without it.
   const send = (extra) => fetch(hook, {

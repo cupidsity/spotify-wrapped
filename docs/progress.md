@@ -135,17 +135,17 @@ There's a sound on/off switch. Slow print stretches the timing for filming.
 
 ## 2026-12-17: analytics
 
-Added Vercel Web Analytics using the plain-HTML script tag (`/_vercel/insights/script.js`), since the page has no bundler. It loads only on the deployed site, not on localhost or the claude.ai preview. It counts anonymous page views with no cookies, and the data files never touch it. The FAQ's privacy answer now says this, instead of "no analytics". Once the Vercel project exists, turn on Web Analytics in its Analytics tab.
+Anonymous page views are counted at Cloudflare's edge (zone analytics) — no script, no cookies, and the data files never touch it. The FAQ's privacy answer says this, instead of "no analytics". (This originally used Vercel Web Analytics; it was removed in the Cloudflare migration — see 2026-12-18.)
 
 ## 2026-12-17: ready for high traffic
 
-The site has no server: each visitor's browser does all the work, and Vercel's CDN serves the same few static files. On the free plan the limits that bind first are 1M CDN requests and 100 GB of transfer a month, plus 50k Web Analytics events (once those run out, counting pauses but the site keeps working).
+Almost all the work is in the visitor's browser; Cloudflare serves the same few static files from its edge, and the Worker runs only for `POST /api/report`. Static assets are cached hard, so returning visitors rarely hit the origin.
 
 - `scripts/build.mjs` (esbuild) bundles the 7 script files into one fingerprinted `assets/app-<hash>.js`, about 39 KB. A visit is now 3 requests (page, bundle, favicon) instead of about 10. The zip reader is renamed `assets/jszip-3.10.1.min.js` and still loads only when someone drops a zip.
-- `vercel.json`:
-  - `npm run build` builds into `dist/`.
-  - Everything under `/assets/` is cached for a year (`immutable`), so returning visitors don't hit the CDN for it.
-  - Security headers are added. The Content-Security-Policy allows only `connect-src 'self'`, so the browser itself blocks the page from sending anything to another site.
+- `wrangler.jsonc` + `public/_headers`:
+  - `npm run build` builds into `dist/`, which the Worker's assets binding serves.
+  - Everything under `/assets/` is cached for a year (`immutable`), so returning visitors don't re-fetch it.
+  - Security headers live in `public/_headers`. The Content-Security-Policy allows only `connect-src 'self'`, so the browser itself blocks the page from sending anything to another site.
 - Development is unchanged: `src/` still runs unbundled with `python3 -m http.server`.
 - Tested the built site, with the headers applied, on both sample zips: no CSP violations, and all sections print and tear.
 
@@ -161,7 +161,20 @@ Errors on the live site report themselves automatically. Nothing from the visito
   - unrecognised file and folder names are never sent
 
   At most 5 reports per visit, de-duplicated. Off on localhost and in the claude.ai preview.
-- `api/report.js` is a Vercel Function. `api/_clean.js` rebuilds each report from allowed fields only (it never trusts the browser), adds a timestamp, and stores it as a private file in Vercel Blob at `reports/<date>/<kind>-<random>.json`. No IP or user agent is stored. Size cap 8 KB, and at most 60 a minute per instance.
+- `serverless/index.js` is the Worker handling `POST /api/report`. `serverless/clean.js` rebuilds each report from allowed fields only (it never trusts the browser), adds a timestamp, and stores it in the R2 bucket at `reports/<date>/<kind>-<random>.json`. No IP or user agent is stored. Size cap 8 KB, and at most 60 a minute per instance.
 - The build now also writes `assets/app-<hash>.js.map`, without linking it from the bundle. `npm run errors` groups reports and maps bundle positions back to `src/file.js:line`.
 - Tested: a zip holding photos, notes and a broken JSON file sent only the error type, the code positions, `StreamingHistory_music_0.json` with its (empty) field list, and "2 other files". The positions map back to `load.js` lines 26, 95 and 130.
-- Setup: create a Blob store in Vercel and connect it to the project. Then, to read reports: `npx vercel link`, `npx vercel env pull .env.local`, `npm run errors`.
+- Setup: `wrangler r2 bucket create wrapped-extended-reports` (or `just bucket`). Then, to read reports: put an R2 token in `.env` and run `npm run errors` (`just errors`).
+
+## 2026-12-18: migrated Vercel → Cloudflare
+
+Moved off Vercel entirely onto Cloudflare Workers, live at https://spotifywrappedextended.dev (apex + `www`, where `www` 301s to the apex). What changed:
+
+- The Worker (`serverless/index.js`) serves the static build and handles `POST /api/report`; everything else is served from `dist/` by the assets binding (`run_worker_first: ["/api/*"]`).
+- Error reports moved from Vercel Blob to the **R2** bucket `wrapped-extended-reports` (binding `REPORTS`). New-error alerts post to the shared **watchdog** Discord channel via the `WATCHDOG_WEBHOOK_URL` Worker secret.
+- `scripts/errors.mjs` reads reports back from R2 over the S3 API (token in `.env`).
+- Security headers + CSP moved from `vercel.json` into `public/_headers`.
+- CI (`.github/workflows/deploy.yml`) runs test + build on every push/PR and deploys on `main` when the `CLOUDFLARE_API_TOKEN` repo secret is set.
+- Removed `vercel.json`, the `@vercel/blob` dependency, and Vercel Web Analytics. The `api/` folder was folded into `serverless/` (`serverless/clean.js`).
+
+Privacy model is unchanged: dropped files never leave the browser.

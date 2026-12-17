@@ -1,7 +1,7 @@
 // Server-side check of an incoming error report. The browser already strips
 // everything personal (src/report.js), but the server never trusts that: it
 // rebuilds the report from allowed fields only, with fixed-size limits.
-// Files starting with "_" in api/ are helpers, not endpoints.
+// Imported by the Worker in serverless/index.js.
 
 const WORD = /^[\w .:-]{1,60}$/;
 const FRAME = /^(?:assets\/)?[\w.-]+\.js:\d{1,7}:\d{1,7}$/;

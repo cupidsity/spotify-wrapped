@@ -18,10 +18,19 @@ node_modules/
 .taste-skill/
 .impeccable/
 
-# Build output (Vercel builds it)
+# Build output (wrangler deploys it)
 dist/
 
-# Vercel CLI link and pulled secrets (npm run errors)
-.vercel/
-.env.local
-.env*.local
+# Cloudflare / Wrangler
+.wrangler/
+
+# Local secrets: R2 token for `npm run errors`, and the Worker's local dev secrets.
+# Never commit these; share .env.example instead.
+.env
+.dev.vars
+
+# Local-only working docs — kept on disk and shared directly, not committed.
+# monetization.md is a private playbook (no monetization is implemented yet);
+# HANDOFF.md is the co-founder setup note that ships alongside the .env.
+docs/monetization.md
+HANDOFF.md

@@ -1,14 +1,37 @@
 // Lists the error reports the live site has collected, newest first, grouped by
 // what went wrong so repeats show up as one line with a count.
 //
-// One-time setup, from this folder:   npx vercel link   then   npx vercel env pull .env.local
-// Then any time:                       npm run errors            (or: npm run errors -- 2026-12-20)
-import { list, get } from '@vercel/blob';
+// Reads from the R2 bucket over its S3-compatible API. One-time setup, from this folder:
+//   cp .env.example .env    then fill in the R2 token (see .env / README)
+// Then any time:            npm run errors            (or: npm run errors -- 2026-12-20)
+import { S3Client, GetObjectCommand, paginateListObjectsV2 } from '@aws-sdk/client-s3';
 import { readFile } from 'node:fs/promises';
 import { SourceMapConsumer } from 'source-map-js';
 
+// Load R2 credentials from .env (gitignored) if they aren't already in the environment.
+try {
+  for (const line of (await readFile('.env', 'utf8')).split('\n')) {
+    const m = line.match(/^(R2_ACCOUNT_ID|R2_ACCESS_KEY_ID|R2_SECRET_ACCESS_KEY|R2_BUCKET|SITE)=["']?(.*?)["']?$/);
+    if (m && !process.env[m[1]]) process.env[m[1]] = m[2];
+  }
+} catch { /* no .env: rely on the environment */ }
+
+const { R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY } = process.env;
+const BUCKET = process.env.R2_BUCKET || 'wrapped-extended-reports';
+if (!R2_ACCOUNT_ID || !R2_ACCESS_KEY_ID || !R2_SECRET_ACCESS_KEY) {
+  console.log('No R2 credentials. Copy .env.example to .env and fill in R2_ACCOUNT_ID,');
+  console.log('R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY (R2 → Manage API Tokens → Object Read & Write).');
+  process.exit(1);
+}
+
+const s3 = new S3Client({
+  region: 'auto',
+  endpoint: `https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
+  credentials: { accessKeyId: R2_ACCESS_KEY_ID, secretAccessKey: R2_SECRET_ACCESS_KEY },
+});
+
 // Where the live site is, to fetch each version's source map (set SITE=... to override).
-const SITE = process.env.SITE || 'https://wrapped-extended.vercel.app';
+const SITE = process.env.SITE || 'https://spotifywrappedextended.dev';
 const maps = new Map();
 async function original(frame) {
   const m = frame.match(/^assets\/app-([0-9a-f]+)\.js:(\d+):(\d+)$/);
@@ -21,32 +44,14 @@ async function original(frame) {
   return p?.source ? `${p.source.replace(/^(\.\.\/)+/, '')}:${p.line}` : frame;
 }
 
-// Load the Blob credentials from .env.local (gitignored) if they aren't already set:
-// BLOB_READ_WRITE_TOKEN, or BLOB_STORE_ID with VERCEL_OIDC_TOKEN (that one expires; re-run `npx vercel env pull .env.local`).
-try {
-  for (const line of (await readFile('.env.local', 'utf8')).split('\n')) {
-    const m = line.match(/^(BLOB_READ_WRITE_TOKEN|BLOB_STORE_ID|VERCEL_OIDC_TOKEN)=["']?(.*?)["']?$/);
-    if (m && !process.env[m[1]]) process.env[m[1]] = m[2];
-  }
-} catch { /* no .env.local: rely on the environment */ }
-
-if (!process.env.BLOB_READ_WRITE_TOKEN && !process.env.BLOB_STORE_ID) {
-  console.log('No Blob credentials in .env.local. Connect a Blob store to this project in Vercel (tick Development),');
-  console.log('then run: npx vercel env pull .env.local');
-  process.exit(1);
-}
-
 const day = process.argv[2] || '';
 const reports = [];
-let cursor;
-do {
-  const page = await list({ prefix: `reports/${day}`, cursor, limit: 1000 });
-  for (const b of page.blobs) {
-    const r = await get(b.pathname, { access: 'private' });
-    if (r?.stream) reports.push(JSON.parse(await new Response(r.stream).text()));
+for await (const page of paginateListObjectsV2({ client: s3 }, { Bucket: BUCKET, Prefix: `reports/${day}` })) {
+  for (const obj of page.Contents || []) {
+    const res = await s3.send(new GetObjectCommand({ Bucket: BUCKET, Key: obj.Key }));
+    reports.push(JSON.parse(await res.Body.transformToString()));
   }
-  cursor = page.hasMore ? page.cursor : undefined;
-} while (cursor);
+}
 
 if (!reports.length) { console.log('No error reports yet.'); process.exit(0); }
 

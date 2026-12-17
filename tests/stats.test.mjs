@@ -136,10 +136,10 @@ test('every printed section ends with a quip that reacts to the numbers', async 
 
 test('error reports never carry message text or data, on either end', async () => {
   const { shape, frames } = await import('../src/report.js');
-  const { clean } = await import('../api/_clean.js');
+  const { clean } = await import('../serverless/clean.js');
   // A browser JSON error quoting the file contents, the way some browsers do
   const err = new SyntaxError('Unexpected token in JSON at position 3: "trackName":"Pink Noise","artistName":"Lavender Ohm"');
-  err.stack = 'SyntaxError: Unexpected token "Pink Noise"\n    at readFile (https://wrapped-extended.vercel.app/assets/app-0123456789.js:1:2345)\n    at https://wrapped-extended.vercel.app/assets/app-0123456789.js:1:999\n    readApple@https://example.com/src/load.js:210:15';
+  err.stack = 'SyntaxError: Unexpected token "Pink Noise"\n    at readFile (https://spotifywrappedextended.dev/assets/app-0123456789.js:1:2345)\n    at https://spotifywrappedextended.dev/assets/app-0123456789.js:1:999\n    readApple@https://example.com/src/load.js:210:15';
   const layout = { files: [
     { kind: 'apple', name: 'Apple Music Play Activity.csv', fields: ['Song Name', 'Artist Name', 'Play Duration Milliseconds'] },
     { kind: 'basic', name: "my secret mix <3.json", fields: ['endTime', 'trackName', 'x'.repeat(200)] },
@@ -161,8 +161,8 @@ test('error reports never carry message text or data, on either end', async () =
 });
 
 test('Discord alert: built from the cleaned report only, one alert per kind of error', async () => {
-  const { message, signature, postTitle } = await import('../api/report.js');
-  const { clean } = await import('../api/_clean.js');
+  const { message, signature, postTitle } = await import('../serverless/index.js');
+  const { clean } = await import('../serverless/clean.js');
   const base = { kind: 'load', error: 'SyntaxError', step: 'parse apple', version: 'abc1234567', browser: 'Safari mobile',
     where: ['assets/app-abc1234567.js:1:7859'], layout: { files: [{ kind: 'apple', name: 'Apple Music Play Activity.csv', fields: ['Song Name', 'Artist Name'] }], otherFiles: 2 } };
   const r = clean({ ...base, message: 'Pink Noise' });

@@ -1,0 +1,40 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "wrapped-extended",
+  "main": "serverless/index.js",
+  "compatibility_date": "2026-10-06",
+  "compatibility_flags": ["nodejs_compat"],
+  "account_id": "1603a6005f65eb9e39a7bb54976b14d8",
+
+  // Static site (esbuild output in dist/) served by the platform; the Worker runs first
+  // only for /api/*. Any other unknown path falls back to index.html (single page).
+  "assets": {
+    "binding": "ASSETS",
+    "directory": "dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+
+  // Anonymous error reports (reports/<date>/<kind>-<random>.json) and new-error dedup
+  // markers (seen/<hash>.json). Create it once with:
+  //   wrangler r2 bucket create wrapped-extended-reports
+  "r2_buckets": [
+    { "binding": "REPORTS", "bucket_name": "wrapped-extended-reports" }
+  ],
+
+  // Live custom domains (zone already on the deeplyprofound account). `wrangler deploy`
+  // creates the proxied DNS records + edge certs. www -> apex 301 is a zone Redirect Rule.
+  "routes": [
+    { "pattern": "spotifywrappedextended.dev", "custom_domain": true },
+    { "pattern": "www.spotifywrappedextended.dev", "custom_domain": true }
+  ],
+
+  // Public site origin. Not a secret — it is the public domain.
+  "vars": { "SITE_URL": "https://spotifywrappedextended.dev" },
+
+  "observability": { "enabled": true }
+
+  // Secrets are NOT in this file. Set the watchdog webhook once with:
+  //   wrangler secret put WATCHDOG_WEBHOOK_URL
+  // Locally, `wrangler dev` auto-loads it from .env (gitignored) so alerts work in dev too.
+}

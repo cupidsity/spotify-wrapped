@@ -5,14 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#121212">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
-<!-- Vercel Web Analytics: anonymous page-view counts, no cookies. Loads only on the deployed site,
-     and never sees anything from the files you drop in (they stay in this tab). -->
-<script>
-  window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
-  if (!/^(localhost|127\.0\.0\.1)$|claude|claudeusercontent/.test(location.hostname)) {
-    const s = document.createElement('script'); s.defer = true; s.src = '/_vercel/insights/script.js'; document.head.append(s);
-  }
-</script>
+<!-- Analytics: Cloudflare counts anonymous page views (which page, browser, country) at
+     the edge for proxied traffic — no script, no cookies, and it never sees anything from
+     the files you drop in (they stay in this tab). -->
 <title>Wrapped, extended</title>
 <meta name="claude:search" content="A page that turns a Spotify or Apple Music data download into a long paper receipt of your year in music. Drop the zip and a little printer feeds the receipt out line by line, with sound, showing the stats Wrapped skips: listening by hour, most-skipped songs, a ghosted song, the longest session. Tap any section to tear it off and see more. Cobalt ink on paper over a soft blush ground, in a typewriter receipt face.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -344,7 +339,7 @@ html.locked,html.locked body{overflow:hidden}
   <div>
     <h2 id="q-h">Questions</h2>
     <dl><dt>Works with</dt><dd>Spotify (account data or extended history) and Apple Music</dd><dt>Needs</dt><dd>The zip and a phone or computer browser</dd><dt>Costs</dt><dd>Nothing</dd></dl>
-    <details><summary>Is my data uploaded or saved?</summary><p>Neither. The zip is opened and worked out inside your browser, in this tab only. None of it is sent to a server or stored on your device or anywhere else, and there are no accounts or cookies. The site only counts anonymous page views (which page, browser and country, through Vercel Web Analytics). If something breaks, it sends an anonymous error report: the kind of error, where in the code, and, if a download didn't match, its file and column names. Never your songs, times, searches or the error's text. Close or reload the tab and your data is gone.</p></details>
+    <details><summary>Is my data uploaded or saved?</summary><p>Neither. The zip is opened and worked out inside your browser, in this tab only. None of it is sent to a server or stored on your device or anywhere else, and there are no accounts or cookies. The site only counts anonymous page views (which page, browser and country, at Cloudflare's edge). If something breaks, it sends an anonymous error report: the kind of error, where in the code, and, if a download didn't match, its file and column names. Never your songs, times, searches or the error's text. Close or reload the tab and your data is gone.</p></details>
     <details><summary>Does it work with Apple Music?</summary><p>Yes. Sign in at privacy.apple.com, choose Request a copy of your data, pick Apple Media Services, and drop the whole zip when it arrives. If the page is stuck on a spinner, Apple's sign-in is being blocked: open it in Safari, or in a private window with extensions off. <a href="https://support.apple.com/en-us/HT208502">Apple's steps</a>. It reads Apple Music Play Activity.csv: song, artist, time, how long and whether you skipped. Searches, likes and ad labels are Spotify-only, so those sections won't print.</p></details>
     <details><summary>Can I do this on my phone?</summary><p>Yes. Download the zip from the email on your phone, then tap the slot on the receipt and pick it from Files or Downloads.</p></details>
     <details><summary>Why are my minutes different from Wrapped?</summary><p>Wrapped counts January 1 to about November 15. This counts everything in your download, right up to the day you asked for it.</p></details>
