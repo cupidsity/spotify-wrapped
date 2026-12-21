@@ -46,14 +46,16 @@ The extended history also has IP address, country and device fields. The code ne
 
 ```
 index.html        page and styles
-src/stats.js      all the stat calculations (pure functions)
-src/load.js       reads the zip / json files, allowlisted files and fields only
-src/sample.js     made-up listening year for testing and demos
-src/receipt.js    turns stats into receipt sections (summary + detail) and HTML
-src/sound.js      printer, tear and swish sounds (Web Audio)
-src/main.js       printing, tearing, the slip view, data loading
-tests/            node tests for the stats
-docs/progress.md  build log
+.github/          CI and deployment workflows
+docs/             project notes and progress log
+public/           static response headers copied into the build
+samples/          sample data archives and their documentation
+scripts/          static build, export inspection and error report tools
+serverless/       Cloudflare Worker and error report filtering
+src/              browser code for import, stats, rendering and audio
+src/report.js     browser-side error reporting
+src/vendor/       vendored JSZip and its license
+tests/            Node.js tests
 ```
 
 ## Tests
