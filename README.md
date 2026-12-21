@@ -6,16 +6,26 @@ Works with Spotify and Apple Music downloads. Everything runs in your browser: y
 
 ## Run it
 
-It's a static page with no build step. Serve the folder and open it:
+To run the deployed setup locally, install the development dependencies once with `npm ci`.
+Then start the Cloudflare Worker and its static assets:
+
+```sh
+npm run dev
+```
+
+Open the URL Wrangler prints. `npm run dev` builds the static site in `dist/`
+and starts Wrangler with the Worker and local R2. See **Deploy** below for
+configuration of deployed reporting.
+
+For a quick browser-only preview from the source folder, skip the build:
 
 ```sh
 python3 -m http.server 8000
 # then open http://localhost:8000
 ```
 
-ES modules don't load from `file://`, so open it through a server, not by double-clicking.
-
-To run it the way it's deployed — the Cloudflare Worker serving the built site plus the `/api/report` endpoint backed by R2 — use `npm run dev` (or `just dev`), then open the URL wrangler prints. Set up `.env` first (`cp .env.example .env`); see **Deploy** below.
+The preview does not run the Worker or its `/api/report` endpoint. Use a local
+server rather than opening `index.html` directly; ES modules need HTTP here.
 
 It starts with made-up sample data. To use your own data, tap **Use my data** (or drop the file on the receipt) and pick the `.zip` from Spotify, or the `.json` files inside it.
 
