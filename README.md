@@ -1,6 +1,6 @@
 # Wrapped, extended
 
-Turns a Spotify data download into an animated digital receipt of your year in music. It shows the stats Wrapped doesn't: listening by hour, your most-skipped songs, the song you ghosted, your longest session, saved songs you never played, and the listening Wrapped didn't count (after Nov 15).
+Turns a Spotify or Apple Music data download into an animated digital receipt of your year in music. It shows the stats Wrapped doesn't: listening by hour, your most-skipped songs, the song you ghosted, your longest session, saved songs you never played, and the listening Wrapped didn't count (after Nov 15).
 
 Works with Spotify and Apple Music downloads. Everything runs in your browser: your files are never uploaded, and nothing is saved. The deployed site counts anonymous page views with Cloudflare Web Analytics (no cookies), and each printed receipt sends an empty +1 to the content dashboard; neither ever sees anything from your files. If something breaks, the page sends an anonymous error report to its own `/api/report` (error type, where in the code, and file/column names if a download didn't match; never songs, times, searches or the error's text), stored in Cloudflare R2. Read them with `npm run errors`.
 
@@ -17,7 +17,7 @@ ES modules don't load from `file://`, so open it through a server, not by double
 
 To run it the way it's deployed — the Cloudflare Worker serving the built site plus the `/api/report` endpoint backed by R2 — use `npm run dev` (or `just dev`), then open the URL wrangler prints. Set up `.env` first (`cp .env.example .env`); see **Deploy** below.
 
-It starts with made-up sample data. To use your own data, tap **Use my data** (or drop the file on the receipt) and pick the `.zip` from Spotify, or the `.json` files inside it.
+It starts with made-up sample data. To use your own data, tap **Use my data** (or drop the file on the receipt) and pick the downloaded `.zip` from either service. You can also select the extracted Spotify `.json` files or the Apple Music Play Activity `.csv` file.
 
 Tap any section of the receipt to tear it off and open a slip with more detail. Back on the receipt, the pieces you opened stay torn off. Sections with nothing to show (no unplayed searches, nothing hidden) are left off the receipt.
 
@@ -25,7 +25,8 @@ Printing and tearing make sounds, synthesized in the browser with Web Audio (`sr
 
 ## Getting your data
 
-Go to Spotify → Account → Privacy settings → Download your data, and request **Account data**. It takes up to about 5 days. Extended streaming history takes longer, and is supported too.
+- **Spotify:** Go to Account → Privacy settings → Download your data, and request **Account data**. It takes up to about 5 days. Extended streaming history takes longer, and is supported too.
+- **Apple Music:** Sign in at [Apple's Data and Privacy page](https://privacy.apple.com/), choose **Get a copy of your data**, and select the Apple Media Services data. When it is ready, open the downloaded ZIP in Wrapped, extended. The importer can find `Apple Music Play Activity.csv` inside the nested `Apple_Media_Services.zip`; manual extraction is optional. To try the flow without requesting real data, use the [synthetic Apple sample](samples/sample_apple_data.zip).
 
 ## What it reads
 
@@ -39,6 +40,7 @@ Only these files are opened. Every other file in the download is skipped unread.
 | `YourLibrary.json` | track and artist names |
 | `Playlist*.json` | playlist name, last modified date, track and artist names |
 | `Inferences.json` | the inference labels |
+| `Apple Music Play Activity.csv` | `Event Type`, `Song Name`, `Content Name`, `Artist Name`, `Container Artist Name`, `Play Duration Milliseconds`, `Event Start Timestamp`, `Event End Timestamp`, `End Reason Type`, `Media Type` |
 
 The extended history also has IP address, country and device fields. The code never reads them.
 
