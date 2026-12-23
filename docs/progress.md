@@ -174,7 +174,7 @@ Moved off Vercel entirely onto Cloudflare Workers, live at https://spotifywrappe
 - Error reports moved from Vercel Blob to the **R2** bucket `wrapped-extended-reports` (binding `REPORTS`). New-error alerts post to the shared **watchdog** Discord channel via the `WATCHDOG_WEBHOOK_URL` Worker secret.
 - `scripts/errors.mjs` reads reports back from R2 over the S3 API (token in `.env`).
 - Security headers + CSP moved from `vercel.json` into `public/_headers`.
-- CI (`.github/workflows/deploy.yml`) runs test + build on every push/PR and deploys on `main` when the `CLOUDFLARE_API_TOKEN` repo secret is set.
+- CI (`.github/workflows/ci.yml`) runs test + build on every push/PR. Deploys go through cupid-platform.
 - Removed `vercel.json`, the `@vercel/blob` dependency, and Vercel Web Analytics. The `api/` folder was folded into `serverless/` (`serverless/clean.js`).
 
 Privacy model is unchanged: dropped files never leave the browser.

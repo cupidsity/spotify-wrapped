@@ -86,7 +86,7 @@ just deploy                  # build + wrangler deploy
 just errors                  # list reports the live site has collected (or: just errors 2026-12-20)
 ```
 
-Deploys use your `wrangler login` OAuth (or CI with the `CLOUDFLARE_API_TOKEN` repo secret).
+Pushes to main go live through cupid-platform, the only place that deploys. `wrangler deploy` by hand still works with your `wrangler login`.
 
 ## Definitions
 
