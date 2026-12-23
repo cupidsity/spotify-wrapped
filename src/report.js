@@ -16,13 +16,29 @@ const sent = new Set();
 const enabled = typeof location !== 'undefined' && !/^(localhost|127\.0\.0\.1)$|claude|claudeusercontent/.test(location.hostname);
 
 // file:line:col for frames in our own scripts only. Message text is dropped.
-export function frames(stack) {
+// a frame from another website (an app's built-in browser, an extension, a tracker it added)
+// is left out, because that code isn't ours to fix
+export function frames(stack, origin = typeof location === 'undefined' ? '' : location.origin) {
   const out = [];
-  for (const m of String(stack || '').matchAll(/\/((?:assets\/)?[\w.-]+\.js):(\d+):(\d+)/g)) {
-    out.push(`${m[1]}:${m[2]}:${m[3]}`);
+  for (const m of String(stack || '').matchAll(/(\w[\w+.-]*:\/\/[^\s/()@]+)?[^\s()@:]*?\/((?:assets\/)?[\w.-]+\.js):(\d+):(\d+)/g)) {
+    if (origin && m[1] && m[1] !== origin) continue;
+    out.push(`${m[2]}:${m[3]}:${m[4]}`);
     if (out.length === 6) break;
   }
   return out;
+}
+
+// whether a window error event came from this site's own code. browsers hide everything
+// about an error thrown by another website's script (no error object, no file, line 0),
+// and a script added to the page by an app's built-in browser shows up the same way.
+// those can't be fixed here, so they aren't reported
+export function fromOurCode(event, origin = typeof location === 'undefined' ? '' : location.origin) {
+  if (!event.filename) return Boolean(event.error) && frames(event.error.stack, origin).length > 0;
+  try {
+    return !origin || new URL(event.filename).origin === origin;
+  } catch {
+    return false;
+  }
 }
 
 function browser() {
@@ -70,6 +86,9 @@ export function report(input) {
 
 export function watchErrors() {
   if (typeof addEventListener === 'undefined') return;
-  addEventListener('error', (e) => report({ kind: 'crash', error: e.error || { name: 'Error', stack: `/${(e.filename || '').split('/').pop()}:${e.lineno}:${e.colno}` } }));
+  addEventListener('error', (e) => {
+    if (!fromOurCode(e)) return;
+    report({ kind: 'crash', error: e.error || { name: 'Error', stack: `/${(e.filename || '').split('/').pop()}:${e.lineno}:${e.colno}` } });
+  });
   addEventListener('unhandledrejection', (e) => report({ kind: 'promise', error: e.reason instanceof Error ? e.reason : { name: 'Rejection' } }));
 }
