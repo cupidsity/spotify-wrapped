@@ -113,10 +113,20 @@ export function sampleFiles({ year = 2026, endMonth = 12, endDay = 16, seed = 7 
     { name: 'car', lastModifiedDate: `${year}-06-02`, collaborators: [], items: all.slice(4, 12).map(item), description: null, numberOfFollowers: 0 },
   ] };
 
+  // made up, in the formats a real Inferences.json uses
   const inferences = { inferences: [
     '1P_Custom_Night Owl Listeners', '3P_Custom_DIY Enthusiasts_US', '3P_Neustar_Frozen Waffle Buyers_30Jan2026_US',
-    '3P_Cat Owners_US', '1P_Custom_Wrapped_Eligible', '3P_College Students_US_DEPRECATED', '3P_Custom_Craft Supply Shoppers_06July2026_US',
-    'd7fa11e7-9867-4e0b-af47-8fe83d76295c', '3P_Boba Tea Drinkers_US',
+    '1P_Custom_Wrapped_Eligible', '3P_College Students_US_DEPRECATED', 'd7fa11e7-9867-4e0b-af47-8fe83d76295c',
+    '1P_Custom_ArtistAffinity_0a1b2c', '1P_Custom_ArtistAffinity_3d4e5f', '1P_Custom_ArtistAffinity_6a7b8c',
+    '1P_Custom_Night_Shift_Listeners', '1P_Custom_iPhone_15_Users [Advertiser-Restricted]',
+    '1P_Custom_EventAffinity_Pixel Fest ' + year + '_a1b2c3', '1P_Custom_EventAffinity_Synthwave Weekend_d4e5f6',
+    '2P_Fizzbuzz Cola Inc._Zero Sugar Cluster 2_11-Jun-' + year + '_US_Lookalike', '2P_Fizzbuzz Cola Inc._Gamer Snackers_02-Mar-' + year + '_US_Lookalike',
+    '2P_Fizzbuzz Cola Inc._Late Night Cravers_14-Oct-' + year + '_US_LAL', '2P_Boba Planet_Tea Lovers_30-Jun-' + year + '_US_Lookalike',
+    'Custom Audience_Solder Supply Co, LLC',
+    'Interest | Music | Synthwave | Synthwave(1P)', 'Interest | Music | Chiptune | Chiptune(1P)', 'Interest | Music | Lo-fi | Lo-fi(1P)',
+    'Interest | Hobbies & Interests | Board Games | Board Games(1P)', 'Interest | Pets | Pets | Pets(1P)',
+    'Purchase Intent* | Consumer Electronics | Consumer Electronics | Consumer Electronics(1P)',
+    'targeting:5f2c1e0a-1111-4222-8333-944455556666', 'anti-targeting:abcdef12-aaaa-4bbb-8ccc-dddddddddddd',
   ] };
 
   const marquee = [{ artistName: 'Sugar Resistor', segment: 'Super Listeners' }, { artistName: 'Glass Peach', segment: 'Previously Active Listeners' }];

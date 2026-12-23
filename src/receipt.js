@@ -90,7 +90,12 @@ const Q = {
   saved: (V) => (V.never / V.saved >= 0.5 ? 'Liked, never loved. Over half of them.' : 'Liked, never loved.'),
   abandoned: (P) => (P.share >= 0.8 ? 'This playlist is still waiting by the phone.' : 'It had potential.'),
   banned: (B) => (B.count === 1 ? 'Banished. Justice served.' : `${B.count} songs banished. You hold grudges, and that's valid.`),
-  ads: (labels) => (labels.length ? "The ad team has thoughts. Some of them are even right." : ''),
+  ads: (A) => {
+    const top = A.brands[0];
+    if (top && top.audiences >= 3) return `${top.name} put you in ${top.audiences} different audiences. They really want you.`;
+    if (A.artists >= 10) return `Spotify keeps a fan file on ${A.artists} artists. It just won't say which.`;
+    return 'The ad team has thoughts. Some of them are even right.';
+  },
   bill: (c, T) => {
     if (!c) return `${n(T.ms / 3_600_000)} hours. No refunds, no regrets.`;
     if (c.perHour < 0.1) return `Under ${Math.ceil(c.perHour * 100)}¢ an hour. Cheaper than a gumball.`;
@@ -263,13 +268,32 @@ export function buildReceipt(s, meta = {}) {
     quip(Q.banned(B));
   }, ({ item }) => { B.list.forEach((t) => item(song(t))); });
 
-  if (s.labels.length || s.segment) section(S, 'ads', 'What the ads think you are', ({ item, note, quip }) => {
-    s.labels.slice(0, 4).forEach((l) => item(l));
+  const ads = s.ads;
+  // the same file always shows the same picks, without favoring the start of the alphabet
+  const mixed = (list) => [...list].sort((a, b) => [...a].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) >>> 0, 7) - [...b].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) >>> 0, 7));
+  const few = (list, count = 3) => mixed(list).slice(0, count).join(', ');
+  if (ads || s.segment) section(S, 'ads', 'What the ads think you are', ({ row, item, note, quip }) => {
+    if (ads) {
+      row('Ad labels on your account', n(ads.total));
+      if (ads.brands.length) item('Brands: ' + ads.brands.slice(0, 3).map((b) => b.name).join(', '));
+      if (ads.music.length) item('Into: ' + few(ads.music));
+      if (ads.shopping.length) item('Shopping for: ' + few(ads.shopping, 2));
+      else if (ads.traits.length) item(few(ads.traits, 2));
+    }
     if (s.segment) { note(`To ${s.segment.artist}, you're filed under:`); item(s.segment.segment); }
-    quip(Q.ads(s.labels));
-  }, ({ item, note }) => {
-    s.labels.slice(4).forEach((l) => item(l));
-    note('Cleaned up from the ad labels in your download. Spotify and its ad partners attach these to your account.');
+    if (ads) quip(Q.ads(ads));
+  }, ({ row, item, sub, note }) => {
+    if (!ads) return;
+    sub('Brands aiming at you'); ads.brands.forEach((b) => row(b.name, b.audiences === 1 ? '1 list' : `${b.audiences} lists`));
+    sub('Music they think you like'); ads.music.forEach((x) => item(x));
+    sub('What else you\'re into, apparently'); ads.interests.forEach((x) => item(x));
+    sub('What you might buy'); ads.shopping.forEach((x) => item(x));
+    sub('Events they\'d sell you'); ads.events.forEach((x) => item(x));
+    sub('Your habits and gadgets'); ads.traits.forEach((x) => item(x));
+    sub('Kept in code');
+    row('Artists you\'re filed as a fan of', n(ads.artists));
+    row('Other coded labels', n(ads.coded));
+    note('Sorted from Inferences.json in your download. A brand\'s list is usually a lookalike audience: people who seem like its customers.');
   });
 
   section(S, 'bill', 'The bill', ({ row, total, quip }) => {

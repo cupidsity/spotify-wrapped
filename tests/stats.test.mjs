@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { computeStats, cleanLabels } from '../src/stats.js';
+import { computeStats, cleanLabels, adProfile } from '../src/stats.js';
 import { addFile, emptyData, finish, kindOf } from '../src/load.js';
 import { sampleFiles } from '../src/sample.js';
 
@@ -69,6 +69,34 @@ test('ad labels are cleaned up', () => {
   assert.deepEqual(out.sort(), ['Eggo Buyers', 'Ross Competitor Shoppers']);
 });
 
+test('ad labels are sorted by what they are', () => {
+  const ads = adProfile([
+    '1P_Custom_ArtistAffinity_0a1b2c', '1P_Custom_ArtistAffinity_3d4e5f',
+    '2P_Fizzbuzz Cola Inc._Zero Sugar Cluster 2_11-Jun-2026_US_Lookalike', '2P_Fizzbuzz Cola, Inc._Gamer Snackers_02-Mar-2026_US_Lookalike',
+    '2P_Wal-Mart Stores, Inc._Shoppers_29-Sep-2026_US_Lookalike', 'Custom Audience_Solder Supply Co, LLC',
+    '2P_VC10433 AgeRealEstateConsumer SegmentationHousehold_LAL',
+    'Interest | Music | Jazz | Jazz(1P)', 'Interest | Music | Music | Music(1P)',
+    'Interest | Television | Television | Television(1P)', 'Interest | Television | Reality TV | Reality TV(1P)', 'Interest | Pets | Pets | Pets(1P)',
+    'Purchase Intent* | Consumer Electronics | Consumer Electronics | Consumer Electronics(1P)',
+    '1P_Custom_EventAffinity_Pixel Fest 2026_a1b2c3', '1P_Custom_EventAffinity_coachella test not real 2025_9f8e7d',
+    '1P_Custom_Disney_Streamers', '1P_Custom_iPhone_15_Users [Advertiser-Restricted]',
+    'targeting:11112222-3333-4444-8555-666677778888', 'anti-targeting:99990000-aaaa-4bbb-8ccc-ddddeeeeffff', '3P_Neustar_Eggo Buyers_30Jan2023_US',
+  ]);
+  assert.deepEqual(ads.brands, [{ name: 'Fizzbuzz Cola', audiences: 2 }, { name: 'Solder Supply Co', audiences: 1 }, { name: 'Walmart', audiences: 1 }]);
+  assert.deepEqual(ads.music, ['Jazz']);
+  assert.deepEqual(ads.interests.sort(), ['Pets', 'Reality TV']);
+  assert.deepEqual(ads.shopping, ['Consumer Electronics']);
+  assert.deepEqual(ads.events, ['Pixel Fest']);
+  assert.deepEqual(ads.traits.sort(), ['Eggo Buyers', 'Watches Disney+', 'iPhone user']);
+  assert.equal(ads.artists, 2);
+  assert.equal(ads.coded, 2);
+});
+
+test('no ad labels gives no ads section', () => {
+  assert.equal(adProfile([]), null);
+  assert.equal(adProfile(['targeting:11112222-3333-4444-8555-666677778888']), null);
+});
+
 test('empty input gives null, not a crash', () => {
   assert.equal(computeStats([], {}), null);
 });
@@ -80,7 +108,7 @@ test('real-shaped download (DEMO_DIR)', { skip: !demo || !existsSync(demo) }, ()
   for (const f of readdirSync(demo)) if (f.endsWith('.json')) addFile(out, f, readFileSync(join(demo, f), 'utf8'));
   const s = computeStats(out.streams, extrasOf(out), { tz: 'UTC', price: 11.99 });
   assert.ok(s && s.totals.plays > 0);
-  console.log(JSON.stringify({ read: out.read, skipped: out.skipped, totals: s.totals, session: s.session && { min: Math.round(s.session.ms / 60000), tracks: s.session.tracks }, labels: s.labels, searches: s.searches && { total: s.searches.total, unmatched: s.searches.unmatched }, saved: s.savedNeverPlayed, abandoned: s.abandoned && { size: s.abandoned.size, unplayed: s.abandoned.unplayed } }, null, 1));
+  console.log(JSON.stringify({ read: out.read, skipped: out.skipped, totals: s.totals, session: s.session && { min: Math.round(s.session.ms / 60000), tracks: s.session.tracks }, ads: s.ads, searches: s.searches && { total: s.searches.total, unmatched: s.searches.unmatched }, saved: s.savedNeverPlayed, abandoned: s.abandoned && { size: s.abandoned.size, unplayed: s.abandoned.unplayed } }, null, 1));
 });
 
 test('receipt leaves out empty sections and zero values', async () => {

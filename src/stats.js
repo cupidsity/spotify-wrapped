@@ -157,7 +157,7 @@ export function computeStats(streams, extras = {}, opts = {}) {
     searches: searchedNotPlayed(extras.searches, trackList),
     savedNeverPlayed: savedNeverPlayed(extras.library, played),
     abandoned: abandonedPlaylist(extras.playlists, played),
-    labels: cleanLabels(extras.inferences).slice(0, 24),
+    ads: adProfile(extras.inferences),
     banned: extras.banned?.length ? { count: extras.banned.length, example: extras.banned[0], list: extras.banned.slice(0, 8) } : null,
     segment: marquee(extras.marquee, topArtists),
   };
@@ -205,19 +205,102 @@ export function abandonedPlaylist(playlists, played) {
   return ranked[0] ? { ...ranked[0], others: ranked.slice(1).map(({ name, size, unplayed }) => ({ name, size, unplayed })) } : null;
 }
 
-// Spotify's ad labels look like "3P_Custom_Eggo Buyers_30Jan2023_US". Keep the readable middle.
+// Old-style ad labels look like "3P_Custom_Eggo Buyers_30Jan2023_US". Keep the readable middle.
 export function cleanLabels(list) {
   if (!list?.length) return [];
   const out = new Set();
   for (const raw of list) {
     if (/^[0-9a-f-]{30,}$/i.test(raw) || /DEPRECATED|Wrapped_|Eligible/i.test(raw)) continue;
-    let s = raw.replace(/^[13]P_/, '').replace(/^(Custom|Neustar|Experian|Acxiom|Oracle|Epsilon)_/i, '')
+    let text = raw.replace(/^[13]P_/, '').replace(/^(Custom|Neustar|Experian|Acxiom|Oracle|Epsilon)_/i, '')
       .replace(/_\d{1,2}[A-Za-z]{3,9}\d{4}/g, '').replace(/_[A-Z]{2}$/, '').replace(/_/g, ' ').replace(/\s+/g, ' ').trim();
-    if (s.length >= 5 && s.length <= 40 && /[a-z]/.test(s)) out.add(s);
+    if (text.length >= 5 && text.length <= 40 && /[a-z]/.test(text)) out.add(text);
   }
-  // Stable but varied pick: sort by a cheap hash so the same file gives the same labels.
-  const h = (s) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
-  return [...out].sort((a, b) => h(a) - h(b));
+  // sorted by a cheap hash, so the same file always gives the same order
+  const hash = (text) => [...text].reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) >>> 0, 7);
+  return [...out].sort((a, b) => hash(a) - hash(b));
+}
+
+// brand names as companies write them in their audience names, and how people say them
+const BRAND_NAMES = { pepsico: 'PepsiCo', 'wal-mart': 'Walmart', walmart: 'Walmart', jj: 'J&J', 'j&j': 'J&J', 'mast-jaegermeister': 'Jägermeister', tiktok: 'TikTok', whatsapp: 'WhatsApp', godaddy: 'GoDaddy', retailmenot: 'RetailMeNot' };
+
+function brandName(raw) {
+  const plain = raw
+    .replace(/,?\s+(Inc\.?|Incorporated|LLC|Ltd\.?|Pte\.? Ltd\.?|Business|Products|Stores|and Company)\b\.?/gi, '')
+    .replace(/\.com\b/i, '').replace(/[,\s]+$/, '').trim();
+  if (!plain || /\d{3,}/.test(plain) || plain.length > 32) return null;
+  return BRAND_NAMES[plain.toLowerCase()] || plain;
+}
+
+// what Spotify's own audiences mean, said the way a person would
+const TRAITS = {
+  apple_loyalists: 'Apple loyalist', amazon_streamers: 'Watches Amazon', disney_streamers: 'Watches Disney+',
+  auto_tesla: 'Tesla shopper', spectrum_internet_users: 'Spectrum internet', english_language_content_listeners: 'Listens in English',
+  contextual_offers_dau_streak: 'Opens Spotify every day', contextual_offers_high_quality_device: 'Has a nice phone',
+  contextual_offers_playlist_crafting: 'Makes playlists', contextual_offers_queue_and_skip_active: 'Queues and skips a lot',
+  throwbacks_subgenre_targeting: 'Likes throwbacks', wrapped_listeners: 'Wrapped fan',
+};
+
+function trait(rest) {
+  const key = rest.replace(/\s*\[[^\]]*\]/g, '').trim().toLowerCase();
+  if (/wrapped_engagers$/.test(key)) return 'Wrapped fan';
+  if (/^iphone/.test(key)) return 'iPhone user';
+  if (/content_affinity|device_listeners|^india_/.test(key)) return null;
+  if (TRAITS[key]) return TRAITS[key];
+  const words = key.replace(/_/g, ' ').trim();
+  return words ? words[0].toUpperCase() + words.slice(1) : null;
+}
+
+const add = (map, key, by = 1) => key && map.set(key, (map.get(key) || 0) + by);
+const byCount = (map) => [...map.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+
+// Inferences.json mixes several kinds of label: Spotify's own interest and shopping categories,
+// brands' lookalike audiences ("2P_<brand>_..."), advertisers' own lists, events, devices, and
+// coded ones (artist fan lists, targeting ids) that don't say what they are. Sort them by kind.
+export function adProfile(list) {
+  if (!list?.length) return null;
+  const brands = new Map(), interests = new Set(), music = new Set(), shopping = new Set(), events = new Set(), traits = new Set();
+  // a broad category ("Television") only shows when nothing more specific in it ("Comedy TV") does
+  const broad = new Set(), narrowed = new Set();
+  let artists = 0, coded = 0;
+  const leftover = [];
+  for (const raw of list) {
+    if (typeof raw !== 'string') continue;
+    const label = raw.trim();
+    const levels = label.split('|').map((part) => part.trim().replace(/\(\dP\)$/, '').trim());
+    if (/^Interest$/i.test(levels[0]) && levels.length >= 3) {
+      const [, kind, detail] = levels;
+      if (/^music$/i.test(kind)) { if (!/^music$/i.test(detail)) music.add(detail); }
+      else if (detail === kind) broad.add(kind);
+      else { interests.add(detail); narrowed.add(kind); }
+      continue;
+    }
+    if (/^Purchase Intent/i.test(levels[0]) && levels.length >= 3) { shopping.add(levels[2]); continue; }
+    if (/ArtistAffinity_/i.test(label)) { artists++; continue; }
+    if (/^(anti-)?targeting:|^[0-9a-f-]{30,}$|^demographic_driver$|^Algorithmic/i.test(label)) { coded++; continue; }
+    const event = label.match(/EventAffinity_(.+?)_[0-9a-f]{6}$/i);
+    if (event) {
+      if (!/test|not real/i.test(event[1])) event[1].split(/,\s*/).forEach((name) => events.add(name.replace(/\s*\b(19|20)\d\d\b\s*/g, ' ').replace(/\s+targeting$/i, '').trim()));
+      continue;
+    }
+    const lookalike = label.match(/^2P_([^_]+)_/);
+    if (lookalike) { add(brands, brandName(lookalike[1])); continue; }
+    const audience = label.match(/^Custom Audience_(.+)$/i);
+    if (audience) { add(brands, brandName(audience[1])); continue; }
+    const own = label.match(/^1P_Custom_(.+)$/);
+    if (own && !/_Eligible$/i.test(own[1])) { const text = trait(own[1]); if (text) traits.add(text); continue; }
+    leftover.push(label);
+  }
+  broad.forEach((kind) => { if (!narrowed.has(kind)) interests.add(kind); });
+  // older downloads use plain labels like "3P_Custom_Eggo Buyers_30Jan2023_US"
+  cleanLabels(leftover).forEach((text) => traits.add(text));
+  const profile = {
+    total: list.length,
+    brands: byCount(brands).map(([name, audiences]) => ({ name, audiences })),
+    interests: [...interests], music: [...music], shopping: [...shopping], events: [...events], traits: [...traits],
+    artists, coded,
+  };
+  const shown = profile.brands.length + profile.interests.length + profile.music.length + profile.shopping.length + profile.events.length + profile.traits.length;
+  return shown || artists ? profile : null;
 }
 
 // Marquee.json tags artists with a listener segment ("Light listeners", ...). Show it for the top artist.
