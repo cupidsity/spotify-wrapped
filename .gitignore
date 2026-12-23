@@ -22,7 +22,7 @@ node_modules/
 dist/
 
 # Cloudflare / Wrangler
-.wrangler/
+.wrangler
 
 # Local secrets: R2 token for `npm run errors`, and the Worker's local dev secrets.
 # Never commit these; share .env.example instead.
@@ -40,5 +40,5 @@ HANDOFF.md
 .env.*
 !.env.example
 .dev.vars
-.wrangler/
-.vercel/
+.wrangler
+.vercel
