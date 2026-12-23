@@ -34,3 +34,11 @@ dist/
 # HANDOFF.md is the co-founder setup note that ships alongside the .env.
 docs/monetization.md
 HANDOFF.md
+
+# local secrets and build output, the same block in every site
+.env
+.env.*
+!.env.example
+.dev.vars
+.wrangler/
+.vercel/
